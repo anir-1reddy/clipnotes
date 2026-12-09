@@ -1,0 +1,159 @@
+@page {
+  size: A4;
+  margin: 18mm 16mm 20mm;
+}
+
+* { box-sizing: border-box; }
+
+html { background: #e5e7eb; }
+
+body {
+  margin: 0;
+  color: #111827;
+  font: 11pt/1.55 "Charter", "Iowan Old Style", "Georgia", "Times New Roman", serif;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.doc {
+  max-width: 180mm;
+  margin: 24px auto;
+  padding: 18mm 16mm;
+  background: #fff;
+  box-shadow: 0 1px 8px rgba(0, 0, 0, 0.15);
+}
+
+.doc-header { border-bottom: 2px solid #0f766e; margin-bottom: 14pt; padding-bottom: 6pt; }
+.doc-header h1 { margin: 0; font-size: 22pt; line-height: 1.2; text-wrap: balance; }
+.meta { margin: 4pt 0 0; color: #6b7280; font: 9pt system-ui, sans-serif; }
+.missing { color: #6b7280; font-style: italic; }
+
+.toc { margin: 0 0 16pt; padding: 8pt 12pt; background: #f3f4f6; border-radius: 6pt; break-inside: avoid; }
+.toc-title { font: 600 9pt system-ui, sans-serif; text-transform: uppercase; letter-spacing: 0.06em; color: #4b5563; }
+.toc ol { margin: 4pt 0 0; padding-left: 18pt; }
+.toc a { color: inherit; text-decoration: none; }
+
+h2 {
+  margin: 18pt 0 8pt;
+  font-size: 15pt;
+  line-height: 1.25;
+  color: #0f766e;
+  break-after: avoid;
+  text-wrap: balance;
+}
+
+.clip { margin: 0 0 12pt; padding-left: 9pt; border-left: 2.5pt solid #d1d5db; }
+.clip.kind-image { break-inside: avoid; }
+.clip.tag-important { border-left-color: #dc2626; }
+.clip.tag-definition { border-left-color: #2563eb; }
+.clip.tag-formula { border-left-color: #7c3aed; }
+.clip.tag-example { border-left-color: #059669; }
+.clip.tag-question { border-left-color: #d97706; }
+
+.tagline {
+  font: 700 7.5pt system-ui, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #6b7280;
+  margin-bottom: 2pt;
+  break-after: avoid;
+}
+.tag-important .tagline { color: #dc2626; }
+.tag-definition .tagline { color: #2563eb; }
+.tag-formula .tagline { color: #7c3aed; }
+.tag-example .tagline { color: #059669; }
+.tag-question .tagline { color: #d97706; }
+
+.content > :first-child { margin-top: 0; }
+.content > :last-child { margin-bottom: 0; }
+.content p, .content ul, .content ol, .content blockquote, .content table, .content pre { margin: 0 0 6pt; }
+.content h1, .content h2, .content h3, .content h4, .content h5, .content h6 {
+  margin: 8pt 0 4pt;
+  font-size: 12pt;
+  color: #111827;
+  break-after: avoid;
+}
+.content ul, .content ol { padding-left: 18pt; }
+.content li { margin: 1pt 0; }
+.content a { color: #0f766e; overflow-wrap: anywhere; }
+.content img { max-width: 100%; max-height: 220mm; height: auto; display: block; margin: 4pt 0; }
+.content blockquote { margin-left: 0; padding-left: 9pt; border-left: 2pt solid #d1d5db; color: #374151; }
+.content code {
+  font: 9pt/1.45 "SF Mono", "Menlo", "Consolas", monospace;
+  background: #f3f4f6;
+  padding: 0.5pt 3pt;
+  border-radius: 3pt;
+}
+.content pre {
+  background: #f3f4f6;
+  border: 0.5pt solid #e5e7eb;
+  border-radius: 4pt;
+  padding: 7pt 9pt;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.content pre code { background: none; padding: 0; }
+.content table { border-collapse: collapse; width: 100%; font-size: 10pt; break-inside: avoid; }
+.content th, .content td { border: 0.5pt solid #9ca3af; padding: 3pt 6pt; text-align: left; vertical-align: top; }
+.content th { background: #f3f4f6; font-family: system-ui, sans-serif; font-size: 9pt; }
+.math-block { margin: 6pt 0; overflow-wrap: anywhere; break-inside: avoid; }
+
+.comment {
+  margin-top: 5pt;
+  padding: 5pt 8pt;
+  background: #fffbeb;
+  border-radius: 4pt;
+  font: 10pt/1.45 system-ui, sans-serif;
+  break-inside: avoid;
+}
+.comment p { margin: 0 0 3pt; }
+.comment p:last-child { margin-bottom: 0; }
+.comment-label {
+  font: 700 7.5pt system-ui, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #b45309;
+  margin-bottom: 1pt;
+}
+
+.source { margin-top: 3pt; color: #6b7280; font: 8pt/1.35 system-ui, sans-serif; overflow-wrap: anywhere; break-before: avoid; }
+.source a { color: inherit; }
+
+/* ---- Cornell template: cue column (label and own note) on the left, notes on the right ---- */
+.tpl-cornell .clip {
+  display: grid;
+  grid-template-columns: 27% minmax(0, 1fr);
+  column-gap: 10pt;
+  padding-left: 0;
+  border-left: none;
+  border-top: 0.5pt solid #d1d5db;
+  padding-top: 6pt;
+}
+.tpl-cornell .section > .clip:first-of-type { border-top: none; }
+.tpl-cornell .tagline { grid-column: 1; grid-row: 1; }
+.tpl-cornell .comment { grid-column: 1; grid-row: 2; margin-top: 0; align-self: start; }
+.tpl-cornell .content { grid-column: 2; grid-row: 1 / span 2; border-left: 1.5pt solid #0f766e; padding-left: 9pt; }
+.tpl-cornell .source { grid-column: 2; grid-row: 3; padding-left: 10.5pt; }
+.summary-box { margin-top: 16pt; border: 1pt solid #0f766e; border-radius: 4pt; padding: 8pt 10pt 12pt; break-inside: avoid; }
+.summary-title { font: 700 8pt system-ui, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: #0f766e; }
+.summary-line { height: 20pt; border-bottom: 0.5pt solid #9ca3af; }
+
+/* ---- Revision sheet: everything smaller and in two columns, sources left out ---- */
+.tpl-revision { font-size: 8.5pt; line-height: 1.4; }
+.tpl-revision .doc-header h1 { font-size: 15pt; }
+.tpl-revision .toc { display: none; }
+.tpl-revision .section { column-count: 2; column-gap: 14pt; }
+.tpl-revision h2 { font-size: 11pt; margin: 8pt 0 5pt; column-span: all; }
+.tpl-revision .clip { margin-bottom: 6pt; padding-left: 6pt; break-inside: avoid; }
+.tpl-revision .source { display: none; }
+.tpl-revision .content code { font-size: 7.5pt; }
+.tpl-revision .content table { font-size: 8pt; }
+.tpl-revision .content h1, .tpl-revision .content h2, .tpl-revision .content h3,
+.tpl-revision .content h4, .tpl-revision .content h5, .tpl-revision .content h6 { font-size: 9pt; column-span: none; margin: 4pt 0 2pt; color: #111827; }
+.tpl-revision .comment { font-size: 8pt; padding: 3pt 5pt; }
+.tpl-revision .content img { max-height: 60mm; }
+
+@media print {
+  html { background: none; }
+  .doc { max-width: none; margin: 0; padding: 0; box-shadow: none; }
+}

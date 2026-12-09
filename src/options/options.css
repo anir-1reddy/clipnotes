@@ -1,0 +1,34 @@
+:root {
+  --bg: #f6f7f9; --surface: #ffffff; --text: #111827; --muted: #6b7280; --border: #e2e5ea;
+  --accent: #0f766e; --accent-hover: #115e59; --danger: #b91c1c;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #15171c; --surface: #1e2128; --text: #e7e9ee; --muted: #9aa1ad; --border: #2e323b; --accent: #2dd4bf; --accent-hover: #5eead4; --danger: #f87171; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 640px; margin: 0 auto; padding: 32px 16px 64px; }
+h1 { font-size: 22px; margin: 0 0 20px; }
+h2 { font-size: 16px; margin: 0 0 4px; }
+section.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+p { margin: 0 0 12px; }
+.muted { color: var(--muted); font-size: 13px; }
+label { display: block; font-weight: 600; font-size: 13px; margin: 12px 0 4px; }
+input[type="text"], input[type="password"], select {
+  width: 100%; padding: 7px 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: inherit; font: inherit;
+}
+button { font: inherit; color: inherit; border: 1px solid var(--border); background: var(--surface); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: 0.5; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+@media (prefers-color-scheme: dark) { button.primary { color: #06201d; } }
+button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; align-items: center; }
+.saved { color: var(--accent); font-size: 13px; }
+.error { color: var(--danger); font-size: 13px; }
+details { margin-top: 12px; }
+summary { cursor: pointer; color: var(--muted); font-size: 13px; width: fit-content; }
+code { font: 12px ui-monospace, "SF Mono", Menlo, Consolas, monospace; background: var(--bg); padding: 1px 5px; border-radius: 4px; }
+kbd { font: 12px ui-monospace, "SF Mono", Menlo, Consolas, monospace; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; }
+ul { margin: 0 0 12px; padding-left: 20px; }

@@ -1,0 +1,59 @@
+{
+  "manifest_version": 3,
+  "name": "ClipNotes",
+  "version": "0.1.0",
+  "description": "Collect text and pictures from web pages, AI chats and PDFs, then export them as organised PDF notes.",
+  "minimum_chrome_version": "120",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "Open ClipNotes",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png"
+    }
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": ["storage", "unlimitedStorage", "contextMenus", "sidePanel", "downloads", "debugger", "tabs", "webRequest"],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
+  "host_permissions": ["<all_urls>"],
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_idle",
+      "all_frames": true,
+      "match_about_blank": true
+    }
+  ],
+  "commands": {
+    "add-selection": {
+      "suggested_key": {
+        "default": "Alt+Shift+S"
+      },
+      "description": "Add the selected text to your notes"
+    },
+    "start-snip": {
+      "suggested_key": {
+        "default": "Alt+Shift+X"
+      },
+      "description": "Snip an area of the page into your notes"
+    }
+  }
+}

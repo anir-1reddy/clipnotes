@@ -1,0 +1,43 @@
+:root {
+  --bar: #1f2937;
+  --bar-text: #f3f4f6;
+  --bar-border: #374151;
+  --accent: #2dd4bf;
+}
+
+html, body { margin: 0; height: 100%; }
+body { background: #525659; font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
+
+#toolbar {
+  position: fixed; top: 0; left: 0; right: 0; height: 44px; z-index: 10;
+  display: flex; align-items: center; gap: 8px; padding: 0 12px;
+  background: var(--bar); color: var(--bar-text); border-bottom: 1px solid var(--bar-border);
+}
+#docTitle { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.group { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+#toolbar button {
+  height: 28px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--bar-border);
+  background: #2b3544; color: inherit; font: inherit; cursor: pointer;
+}
+#toolbar button:hover { border-color: var(--accent); }
+#toolbar button:focus-visible, #pageNumber:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#toolbar button.primary { background: var(--accent); border-color: var(--accent); color: #06201d; font-weight: 600; }
+#pageNumber {
+  width: 48px; height: 26px; border-radius: 6px; border: 1px solid var(--bar-border);
+  background: #111827; color: inherit; font: inherit; text-align: right; padding: 0 6px;
+  font-variant-numeric: tabular-nums;
+}
+#fileInput { display: none; }
+
+#viewerContainer { position: absolute; top: 44px; left: 0; right: 0; bottom: 0; overflow: auto; }
+
+#message {
+  position: fixed; top: 60px; left: 50%; transform: translateX(-50%); z-index: 9; max-width: min(520px, 90vw);
+  padding: 10px 16px; border-radius: 8px; background: #111827; color: #f3f4f6; text-align: center;
+}
+#message.error { background: #7f1d1d; }
+#message[hidden] { display: none; }
+
+@media (max-width: 640px) {
+  #toolbar .wide { display: none; }
+}

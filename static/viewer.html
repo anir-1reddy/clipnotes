@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ClipNotes PDF viewer</title>
+    <link rel="stylesheet" href="viewer.css" />
+  </head>
+  <body>
+    <div id="toolbar">
+      <span id="docTitle">ClipNotes PDF viewer</span>
+      <div class="group">
+        <label for="pageNumber" class="wide">Page</label>
+        <input id="pageNumber" type="number" min="1" value="1" aria-label="Page number" />
+        <span>/ <span id="pageCount">0</span></span>
+      </div>
+      <div class="group">
+        <button id="zoomOut" aria-label="Zoom out" title="Zoom out">−</button>
+        <button id="zoomIn" aria-label="Zoom in" title="Zoom in">+</button>
+        <button id="fitWidth" class="wide">Fit width</button>
+      </div>
+      <button id="snip" class="primary" title="Drag over a diagram to save it as a picture">Snip area</button>
+      <button id="openFile">Open file</button>
+      <input id="fileInput" type="file" accept="application/pdf,.pdf" />
+    </div>
+    <div id="message" role="status" hidden></div>
+    <div id="viewerContainer">
+      <div id="viewer" class="pdfViewer"></div>
+    </div>
+    <script type="module" src="viewer.js"></script>
+  </body>
+</html>

@@ -31,7 +31,7 @@ const pageEntries = Object.fromEntries(Object.entries(pages).filter(([, p]) => e
 await Promise.all([
   esbuild.build({ ...common, entryPoints: { background: 'src/background/index.ts' }, format: 'esm' }),
   esbuild.build({ ...common, entryPoints: { content: 'src/content/index.ts' }, format: 'iife' }),
-  esbuild.build({ ...common, entryPoints: pageEntries, format: 'esm' }),
+  esbuild.build({ ...common, entryPoints: pageEntries, format: 'esm', splitting: true }),
 ]);
 
 // PDF.js needs its worker and data files served from the extension itself.
@@ -41,5 +41,19 @@ if (existsSync('src/viewer/main.ts')) {
   for (const dir of ['cmaps', 'standard_fonts', 'wasm', 'iccs']) {
     if (existsSync(`${pdfjs}/${dir}`)) await cp(`${pdfjs}/${dir}`, `${out}/pdfjs/${dir}`, { recursive: true });
   }
+}
+
+// OCR runs only when requested in the PDF viewer. Keep its worker, WASM core and
+// English model inside the extension package (MV3 must not load executable code remotely).
+const tesseract = 'node_modules/tesseract.js';
+const tesseractCore = 'node_modules/tesseract.js-core';
+const englishData = 'node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz';
+if (existsSync(tesseract) && existsSync(tesseractCore) && existsSync(englishData)) {
+  await mkdir(`${out}/ocr/core`, { recursive: true });
+  await mkdir(`${out}/ocr/lang`, { recursive: true });
+  await cp(`${tesseract}/dist/worker.min.js`, `${out}/ocr/worker.min.js`);
+  await cp(`${tesseractCore}/tesseract-core-lstm.wasm.js`, `${out}/ocr/core/tesseract-core-lstm.wasm.js`);
+  await cp(`${tesseractCore}/tesseract-core-lstm.wasm`, `${out}/ocr/core/tesseract-core-lstm.wasm`);
+  await cp(englishData, `${out}/ocr/lang/eng.traineddata.gz`);
 }
 console.log('Built to dist/');

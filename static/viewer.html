@@ -20,10 +20,17 @@
         <button id="fitWidth" class="wide">Fit width</button>
       </div>
       <button id="snip" class="primary" title="Drag over a diagram to save it as a picture">Snip area</button>
+      <button id="ocrPage" title="Recognize English text on this PDF page">OCR page</button>
       <button id="openFile">Open file</button>
       <input id="fileInput" type="file" accept="application/pdf,.pdf" />
     </div>
     <div id="message" role="status" hidden></div>
+    <section id="ocrPanel" aria-label="OCR result" hidden>
+      <div class="ocr-head"><strong>Recognized text · page <span id="ocrPageLabel"></span></strong><button id="closeOcr" aria-label="Close OCR result">Close</button></div>
+      <p>Review and edit this English OCR text before adding it to your notes. Page number is saved with the clip.</p>
+      <textarea id="ocrResult" rows="12" aria-label="Recognized text"></textarea>
+      <button id="addOcrText" class="primary">Add text to notes</button>
+    </section>
     <div id="viewerContainer">
       <div id="viewer" class="pdfViewer"></div>
     </div>

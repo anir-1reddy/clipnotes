@@ -217,7 +217,19 @@ button.danger-solid { background: var(--danger); border-color: var(--danger); co
 
 .search-row { margin-top: 8px; }
 .search-row input { width: 100%; border: 1px solid var(--border); background: var(--bg); border-radius: 7px; padding: 5px 8px; }
+.search-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 6px; }
+.search-filters select { min-width: 0; padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: inherit; font-size: 11px; }
+.bulk-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; padding: 7px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); }
+.bulk-toolbar span { color: var(--muted); font-size: 12px; }
+.bulk-toolbar select { max-width: 150px; min-width: 0; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); padding: 4px; color: inherit; font-size: 11px; }
+.clip-select { width: 15px; height: 15px; accent-color: var(--accent); }
 .results-note { margin: 0 0 8px; color: var(--muted); font-size: 12px; }
+.review-board { width: min(720px, 100%); margin: 0 auto; padding: 18px; }
+.review-heading { display: flex; justify-content: space-between; align-items: center; color: var(--muted); margin-bottom: 12px; }
+.review-card { border: 1px solid var(--border); background: var(--surface); border-radius: 12px; padding: 20px; min-height: 220px; }
+.review-question { font-size: 18px; white-space: pre-wrap; margin: 12px 0 24px; }
+.review-answer { border-top: 1px solid var(--border); margin-top: 18px; padding-top: 16px; }
+.review-ratings { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
 
 .field { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
 button.in-notebook { max-width: 60%; }

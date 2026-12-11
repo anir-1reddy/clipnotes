@@ -4,6 +4,7 @@
   "scripts": {
     "test": "node build.mjs && node tests/run.mjs",
     "build": "node build.mjs",
+    "package": "node build.mjs && node scripts/package.mjs",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
@@ -17,6 +18,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.8.0",
+    "@tesseract.js-data/eng": "^1.0.0",
     "dompurify": "^3.4.18",
     "fflate": "^0.8.3",
     "idb": "^8.0.4",
@@ -25,6 +27,7 @@
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "tesseract.js": "^7.0.0",
     "turndown": "^7.2.5",
     "turndown-plugin-gfm": "^1.0.2",
     "zod": "^4.6.7"

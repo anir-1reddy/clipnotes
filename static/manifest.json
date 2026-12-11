@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ClipNotes",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Collect text and pictures from web pages, AI chats and PDFs, then export them as organised PDF notes.",
   "minimum_chrome_version": "120",
   "icons": {

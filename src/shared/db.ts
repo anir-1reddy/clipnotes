@@ -4,7 +4,11 @@ import type { Clip, Notebook, Section, StoredImage, TemplateId } from './types';
 interface Schema extends DBSchema {
   notebooks: { key: string; value: Notebook };
   sections: { key: string; value: Section; indexes: { byNotebook: string } };
-  clips: { key: string; value: Clip; indexes: { byNotebook: string } };
+  clips: {
+    key: string;
+    value: Clip;
+    indexes: { byNotebook: string; byNotebookTag: [string, string]; byNotebookKind: [string, string]; byNotebookSection: [string, string] };
+  };
   images: { key: string; value: StoredImage };
   kv: { key: string; value: unknown };
 }
@@ -12,13 +16,21 @@ interface Schema extends DBSchema {
 let dbPromise: Promise<IDBPDatabase<Schema>> | undefined;
 
 function db(): Promise<IDBPDatabase<Schema>> {
-  dbPromise ??= openDB<Schema>('clipnotes', 1, {
-    upgrade(d) {
-      d.createObjectStore('notebooks', { keyPath: 'id' });
-      d.createObjectStore('sections', { keyPath: 'id' }).createIndex('byNotebook', 'notebookId');
-      d.createObjectStore('clips', { keyPath: 'id' }).createIndex('byNotebook', 'notebookId');
-      d.createObjectStore('images', { keyPath: 'id' });
-      d.createObjectStore('kv');
+  dbPromise ??= openDB<Schema>('clipnotes', 2, {
+    upgrade(d, oldVersion, _newVersion, transaction) {
+      if (oldVersion < 1) {
+        d.createObjectStore('notebooks', { keyPath: 'id' });
+        d.createObjectStore('sections', { keyPath: 'id' }).createIndex('byNotebook', 'notebookId');
+        d.createObjectStore('clips', { keyPath: 'id' }).createIndex('byNotebook', 'notebookId');
+        d.createObjectStore('images', { keyPath: 'id' });
+        d.createObjectStore('kv');
+      }
+      if (oldVersion < 2) {
+        const clips = transaction.objectStore('clips');
+        clips.createIndex('byNotebookTag', ['notebookId', 'tag']);
+        clips.createIndex('byNotebookKind', ['notebookId', 'kind']);
+        clips.createIndex('byNotebookSection', ['notebookId', 'sectionId']);
+      }
     },
   });
   return dbPromise;
@@ -152,6 +164,21 @@ export async function listAllClips(): Promise<Clip[]> {
   return (await db()).getAll('clips');
 }
 
+export async function listAllSections(): Promise<Section[]> {
+  return (await db()).getAll('sections');
+}
+
+/** Adds a validated backup in one IndexedDB transaction. */
+export async function importRecords(records: { notebooks: Notebook[]; sections: Section[]; clips: Clip[]; images: StoredImage[] }): Promise<void> {
+  const tx = (await db()).transaction(['notebooks', 'sections', 'clips', 'images'], 'readwrite');
+  for (const notebook of records.notebooks) void tx.objectStore('notebooks').add(notebook);
+  for (const section of records.sections) void tx.objectStore('sections').add(section);
+  for (const clip of records.clips) void tx.objectStore('clips').add(clip);
+  for (const image of records.images) void tx.objectStore('images').add(image);
+  await tx.done;
+  notifyChanged();
+}
+
 export async function addClip(
   input: Pick<Clip, 'notebookId' | 'kind' | 'markdown' | 'source'> & Partial<Pick<Clip, 'sectionId' | 'comment' | 'tag'>>,
 ): Promise<Clip> {
@@ -178,6 +205,17 @@ export async function updateClip(id: string, patch: Partial<Omit<Clip, 'id'>>): 
   const c = await d.get('clips', id);
   if (!c) return;
   await d.put('clips', { ...c, ...patch });
+  notifyChanged();
+}
+
+export async function updateClips(ids: string[], patch: Partial<Omit<Clip, 'id'>>): Promise<void> {
+  const d = await db();
+  const tx = d.transaction('clips', 'readwrite');
+  for (const id of ids) {
+    const clip = await tx.store.get(id);
+    if (clip) await tx.store.put({ ...clip, ...patch });
+  }
+  await tx.done;
   notifyChanged();
 }
 
@@ -223,12 +261,21 @@ export async function replaceArrangement(
 }
 
 export async function deleteClip(id: string): Promise<void> {
+  await deleteClips([id]);
+}
+
+export async function deleteClips(ids: string[]): Promise<void> {
+  if (!ids.length) return;
   const d = await db();
-  const c = await d.get('clips', id);
-  if (!c) return;
+  const selected = new Set(ids);
+  const all = await d.getAll('clips');
+  const removed = all.filter((clip) => selected.has(clip.id));
+  if (!removed.length) return;
+  const retainedImages = new Set(all.filter((clip) => !selected.has(clip.id)).flatMap((clip) => imageIdsIn(clip.markdown)));
+  const orphanedImages = new Set(removed.flatMap((clip) => imageIdsIn(clip.markdown)).filter((id) => !retainedImages.has(id)));
   const tx = d.transaction(['clips', 'images'], 'readwrite');
-  for (const img of imageIdsIn(c.markdown)) void tx.objectStore('images').delete(img);
-  void tx.objectStore('clips').delete(id);
+  for (const clip of removed) void tx.objectStore('clips').delete(clip.id);
+  for (const imageId of orphanedImages) void tx.objectStore('images').delete(imageId);
   await tx.done;
   notifyChanged();
 }

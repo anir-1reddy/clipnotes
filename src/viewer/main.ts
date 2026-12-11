@@ -16,6 +16,11 @@ const pageInput = $<HTMLInputElement>('pageNumber');
 const pageCount = $('pageCount');
 const titleEl = $('docTitle');
 const fileInput = $<HTMLInputElement>('fileInput');
+const ocrButton = $<HTMLButtonElement>('ocrPage');
+const ocrPanel = $<HTMLElement>('ocrPanel');
+const ocrResult = $<HTMLTextAreaElement>('ocrResult');
+let ocrSourcePage = 1;
+let ocrSource: Source = { url: '', title: 'PDF', page: 1 };
 
 const eventBus = new EventBus();
 const linkService = new PDFLinkService({ eventBus });
@@ -43,6 +48,7 @@ const assets = (dir: string): string => chrome.runtime.getURL(`pdfjs/${dir}/`);
 
 async function open(src: { url: string } | { data: Uint8Array; name: string }): Promise<void> {
   showMessage('Loading PDF…');
+  ocrPanel.hidden = true;
   if (pdf) {
     viewer.setDocument(null as unknown as PDFDocumentProxy);
     linkService.setDocument(null);
@@ -98,6 +104,82 @@ pageInput.addEventListener('change', () => {
 $('zoomIn').addEventListener('click', () => viewer.increaseScale());
 $('zoomOut').addEventListener('click', () => viewer.decreaseScale());
 $('fitWidth').addEventListener('click', () => (viewer.currentScaleValue = 'page-width'));
+$('closeOcr').addEventListener('click', () => (ocrPanel.hidden = true));
+$('addOcrText').addEventListener('click', () => {
+  const markdown = plainTextToMarkdown(ocrResult.value);
+  if (!markdown.trim()) {
+    showMessage('There is no OCR text to add.', true);
+    return;
+  }
+  void send({ type: 'add-text', markdown, source: ocrSource }).then((res) => {
+    if (res.ok) {
+      ocrPanel.hidden = true;
+      showMessage(`OCR text added from page ${ocrSourcePage} to ${res.notebook ?? 'notes'}.`);
+    } else showMessage(res.error, true);
+  });
+});
+
+ocrButton.addEventListener('click', () => {
+  void (async () => {
+    if (!pdf) return showMessage('Open a PDF first.', true);
+    const activePdf = pdf;
+    const pageNumber = viewer.currentPageNumber;
+    const sourceAtStart = { ...docSource, page: pageNumber };
+    ocrButton.disabled = true;
+    ocrPanel.hidden = true;
+    showMessage(`Rendering page ${pageNumber} for offline English OCR…`);
+    let canvas: HTMLCanvasElement | undefined;
+    let worker: { recognize: (image: HTMLCanvasElement) => Promise<{ data: { text: string } }>; terminate: () => Promise<unknown> } | undefined;
+    try {
+      const page = await activePdf.getPage(pageNumber);
+      const viewportAtOne = page.getViewport({ scale: 1, rotation: viewer.pagesRotation + page.rotate });
+      const scale = Math.min(3, 2600 / Math.max(viewportAtOne.width, viewportAtOne.height));
+      const viewport = page.getViewport({ scale, rotation: viewer.pagesRotation + page.rotate });
+      canvas = document.createElement('canvas');
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('Could not prepare this PDF page for OCR.');
+      context.fillStyle = '#fff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvas, canvasContext: context, viewport }).promise;
+      const { createWorker } = await import('tesseract.js');
+      worker = await createWorker('eng', 1, {
+        workerPath: chrome.runtime.getURL('ocr/worker.min.js'),
+        corePath: chrome.runtime.getURL('ocr/core/tesseract-core-lstm.wasm.js'),
+        langPath: chrome.runtime.getURL('ocr/lang/'),
+        workerBlobURL: false,
+        gzip: true,
+        logger: (progress) => showMessage(`OCR ${progress.status} · ${Math.round(progress.progress * 100)}%`),
+      });
+      const { data } = await worker.recognize(canvas);
+      const text = data.text.trim();
+      if (pdf !== activePdf) {
+        showMessage('The open PDF changed during OCR. Run OCR again for the new document.', true);
+        return;
+      }
+      if (!text) {
+        showMessage('No readable English text was found on this page. Try a higher-quality scan.', true);
+        return;
+      }
+      ocrSourcePage = pageNumber;
+      ocrSource = sourceAtStart;
+      $('ocrPageLabel').textContent = String(pageNumber);
+      ocrResult.value = text;
+      ocrPanel.hidden = false;
+      showMessage('Review the OCR result, then add it to your notes if it looks right.');
+    } catch (err) {
+      showMessage(`OCR could not process this page (${err instanceof Error ? err.message : String(err)}).`, true);
+    } finally {
+      await worker?.terminate().catch(() => undefined);
+      if (canvas) {
+        canvas.width = 0;
+        canvas.height = 0;
+      }
+      ocrButton.disabled = false;
+    }
+  })();
+});
 $('openFile').addEventListener('click', () => fileInput.click());
 fileInput.addEventListener('change', () => {
   const file = fileInput.files?.[0];

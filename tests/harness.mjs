@@ -132,6 +132,8 @@ export async function launch() {
   const context = await chromium.launchPersistentContext(profile, {
     channel: 'chromium',
     headless: true,
+    // Playwright disables extensions by default; opt back in so the unpacked test extension can start.
+    ignoreDefaultArgs: ['--disable-extensions'],
     // No emulated viewport: screenshots must match what the page believes its size is, as in a real browser.
     viewport: null,
     acceptDownloads: true,

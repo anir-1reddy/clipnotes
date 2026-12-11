@@ -59,7 +59,7 @@ export function installCapture(options: CaptureOptions = {}): PageUi {
     }
     const res = await send({ type: 'add-text', markdown, source: sourceOf(sel) });
     ui.hideButton();
-    if (res.ok) ui.toast(`Added to ${res.notebook ?? 'notes'}`);
+    if (res.ok) ui.toast(res.duplicate ? `This may be a duplicate. Added to ${res.notebook ?? 'notes'}.` : `Added to ${res.notebook ?? 'notes'}`);
     else ui.toast(res.error, true);
   }
 
@@ -87,7 +87,7 @@ export function installCapture(options: CaptureOptions = {}): PageUi {
       return;
     }
     const res = await send({ type: 'add-text', markdown, source: sourceOf(null) });
-    if (res.ok) ui.toast(`Answer added to ${res.notebook ?? 'notes'}`);
+    if (res.ok) ui.toast(res.duplicate ? `This may be a duplicate. Added to ${res.notebook ?? 'notes'}.` : `Answer added to ${res.notebook ?? 'notes'}`);
     else ui.toast(res.error, true);
   }
 

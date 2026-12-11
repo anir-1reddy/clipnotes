@@ -433,6 +433,20 @@ try {
       await viewer.screenshot({ path: path.join(tmp, 'viewer.png') });
     });
 
+    await test('offline OCR previews English text and keeps its PDF page source', async () => {
+      await viewer.locator('#pageNumber').fill('1');
+      await viewer.locator('#pageNumber').press('Enter');
+      const count = (await storedClips(worker)).length;
+      await viewer.locator('#ocrPage').click();
+      await viewer.waitForFunction(() => !document.querySelector('#ocrPage').disabled && !document.querySelector('#ocrPanel').hidden, null, { timeout: 120_000 });
+      assertIncludes(await viewer.locator('#ocrResult').inputValue(), 'Chloroplasts');
+      assert((await viewer.locator('#ocrPageLabel').textContent()) === '1', 'OCR result lost its page number');
+      await viewer.locator('#addOcrText').click();
+      const clipRow = (await waitForNewClip(worker, count, viewer)).at(-1);
+      assert(clipRow.source.page === 1 && clipRow.source.url === pdfUrl, `OCR clip has wrong source: ${JSON.stringify(clipRow.source)}`);
+      assertIncludes(clipRow.markdown.toLowerCase(), 'chloroplasts');
+    });
+
     await test('text selected in the PDF is cleaned up and keeps its page number', async () => {
       await viewer.bringToFront();
       let count = (await storedClips(worker)).length;
@@ -794,6 +808,32 @@ try {
       assert((await panel.locator('.notebook-title').inputValue()) === 'Physics & plants', 'search did not open the notebook');
     });
 
+    await test('search filters narrow results by section, label and source type', async () => {
+      await panel.locator('#search').fill('einstein');
+      await panel.locator('[aria-label="Filter by section"]').selectOption({ label: 'Physics & plants · Relativity' });
+      await panel.waitForFunction(() => document.querySelectorAll('#search-results .clip').length === 1);
+      await panel.locator('[aria-label="Filter by clip type"]').selectOption('image');
+      await panel.waitForFunction(() => document.querySelector('.results-note')?.textContent.startsWith('0 clips match'));
+      await panel.locator('[aria-label="Filter by clip type"]').selectOption('all');
+      await panel.locator('[aria-label="Filter by notebook"]').selectOption('all');
+      await panel.locator('[aria-label="Filter by section"]').selectOption('all');
+      await panel.locator('#search').fill('');
+    });
+
+    await test('review cards use my note as the question and schedule a next review', async () => {
+      await openMore();
+      await panel.locator('#review-cards').click();
+      await panel.locator('.review-board').waitFor();
+      assertIncludes(await panel.locator('.review-question').textContent(), 'What do green plants turn light energy into?');
+      await panel.locator('#show-answer').click();
+      assertIncludes(await panel.locator('.review-answer').textContent(), 'green plants');
+      await panel.locator('#rate-good').click();
+      await panel.waitForFunction(() => document.querySelector('.status')?.textContent.includes('Review session complete'));
+      await openMore();
+      await panel.locator('#review-cards').click();
+      await panel.waitForFunction(() => document.querySelector('.status')?.textContent.includes('No review cards are due'));
+    });
+
     await test('Cornell and revision layouts change the PDF', async () => {
       await openMore();
       await panel.locator('#template').selectOption('cornell');
@@ -919,6 +959,39 @@ try {
       await options.close();
       const text = await runExport(panel, '#export-pdf');
       assert(text.includes(path.join('downloads', 'ClipNotes')), `after switching back, export went to: ${text}`);
+    });
+
+    await test('bulk actions move, label and confirm deletion of selected clips', async () => {
+      const clips = panel.locator('.board .clip');
+      const before = await clips.count();
+      assert(before >= 2, 'expected clips for bulk actions');
+      await clips.nth(0).locator('.clip-select').check();
+      await clips.nth(1).locator('.clip-select').check();
+      await panel.locator('[aria-label="Label selected clips"]').selectOption('important');
+      await panel.waitForFunction(() => [...document.querySelectorAll('.clip-select:checked')].every((box) => box.closest('.clip').querySelector('.tag-select').value === 'important'));
+      await panel.locator('[aria-label="Move selected clips"]').selectOption('__none__');
+      await panel.waitForFunction(() => [...document.querySelectorAll('.clip-select:checked')].every((box) => box.closest('.section').classList.contains('loose')));
+      await panel.getByRole('button', { name: /Delete selected/ }).click();
+      await panel.getByRole('button', { name: /Confirm delete 2/ }).click();
+      await panel.waitForFunction((n) => document.querySelectorAll('.board .clip').length === n - 2, before);
+    });
+
+    await test('backup downloads full data and restore adds copies without secrets', async () => {
+      const options = await context.newPage();
+      await options.goto(ext('options.html'));
+      const before = await panel.locator('#notebook-select option').count();
+      const [download] = await Promise.all([options.waitForEvent('download'), options.locator('#download-backup').click()]);
+      const file = await download.path();
+      assert(file, 'backup download did not produce a file');
+      const archive = unzipSync(await readFile(file));
+      const manifest = JSON.parse(strFromU8(archive['clipnotes-backup.json']));
+      assert(manifest.format === 'clipnotes-backup' && manifest.version === 1, 'backup manifest version is missing');
+      assert(manifest.notebooks.length > 0 && manifest.clips.length > 0, 'backup omitted notebook data');
+      assert(!JSON.stringify(manifest).includes('apiKey'), 'backup must not include API keys');
+      await options.locator('#restore-backup').setInputFiles(file);
+      await options.waitForFunction(() => document.querySelector('[role="status"]')?.textContent.startsWith('Restored '));
+      await panel.waitForFunction((n) => document.querySelectorAll('#notebook-select option').length > n, before);
+      await options.close();
     });
   }
 } catch (err) {

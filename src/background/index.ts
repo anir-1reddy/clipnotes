@@ -1,8 +1,8 @@
 // Background service worker: stores captured clips, owns the right-click menu and shortcuts, and prints PDFs.
-import { addClip, getActiveNotebook, kvSet, newId, putImage } from '../shared/db';
+import { addClip, getActiveNotebook, kvSet, listClips, newId, putImage } from '../shared/db';
 import { siteName } from '../shared/html2md';
 import { plainTextToMarkdown } from '../shared/plaintext';
-import type { ContentCommand, Request, Response, Source } from '../shared/types';
+import { RequestSchema, type ContentCommand, type Request, type Response, type Source } from '../shared/types';
 
 chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => undefined);
 
@@ -127,10 +127,12 @@ async function addText(markdown: string, source: Source): Promise<Response> {
   const text = markdown.trim();
   if (!text) return { ok: false, error: 'Nothing to add.' };
   const notebook = await getActiveNotebook();
+  const existing = await listClips(notebook.id);
+  const duplicate = existing.some((clip) => clip.markdown.trim() === text && clip.source.url === source.url);
   const body = await localiseImages(text);
   const onlyPicture = /^!\[[^\]]*\]\(cnimg:[0-9a-f-]{36}\)$/.test(body);
   const clip = await addClip({ notebookId: notebook.id, kind: onlyPicture ? 'image' : 'text', markdown: body, source });
-  return { ok: true, notebook: notebook.title, clipId: clip.id };
+  return { ok: true, notebook: notebook.title, clipId: clip.id, duplicate };
 }
 
 async function activeTab(): Promise<chrome.tabs.Tab | undefined> {
@@ -286,7 +288,18 @@ async function handle(request: Request, sender: chrome.runtime.MessageSender): P
   }
 }
 
-chrome.runtime.onMessage.addListener((request: Request, sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((raw: unknown, sender, sendResponse) => {
+  const parsed = RequestSchema.safeParse(raw);
+  if (!parsed.success) {
+    sendResponse({ ok: false, error: 'Invalid ClipNotes request.' } satisfies Response);
+    return false;
+  }
+  const request = parsed.data as Request;
+  const extensionPage = sender.url?.startsWith(chrome.runtime.getURL('')) ?? false;
+  if (!extensionPage && !['add-text', 'add-image-url', 'add-image-data', 'snip'].includes(request.type)) {
+    sendResponse({ ok: false, error: 'This action is only available from ClipNotes.' } satisfies Response);
+    return false;
+  }
   handle(request, sender).then(sendResponse, (err: unknown) =>
     sendResponse({ ok: false, error: err instanceof Error ? err.message : String(err) } satisfies Response),
   );

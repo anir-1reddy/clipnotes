@@ -37,6 +37,13 @@ body { background: #525659; font: 13px/1.4 system-ui, -apple-system, "Segoe UI",
 }
 #message.error { background: #7f1d1d; }
 #message[hidden] { display: none; }
+#ocrPanel { position: fixed; top: 56px; right: 12px; z-index: 12; width: min(520px, calc(100vw - 24px)); max-height: calc(100vh - 72px); overflow: auto; padding: 14px; border: 1px solid #4b5563; border-radius: 10px; background: #111827; color: #f3f4f6; box-shadow: 0 12px 40px #0008; }
+#ocrPanel[hidden] { display: none; }
+.ocr-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+#ocrPanel p { color: #cbd5e1; font-size: 12px; }
+#ocrResult { display: block; width: 100%; min-height: 180px; margin: 8px 0; padding: 8px; resize: vertical; border: 1px solid #4b5563; border-radius: 6px; background: #0b1220; color: inherit; font: 13px/1.5 ui-monospace, monospace; }
+#ocrPanel button { height: 30px; padding: 0 10px; border-radius: 6px; border: 1px solid #4b5563; background: #2b3544; color: inherit; font: inherit; cursor: pointer; }
+#ocrPanel button.primary { background: var(--accent); color: #06201d; font-weight: 600; }
 
 @media (max-width: 640px) {
   #toolbar .wide { display: none; }

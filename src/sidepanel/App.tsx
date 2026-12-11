@@ -3,11 +3,13 @@ import { planOrganisation, planQuestions } from '../shared/ai';
 import {
   createNotebook,
   createSection,
+  deleteClips,
   deleteNotebook,
   deleteSection,
-  listAllClips,
   onChanged,
+  putClips,
   setActiveNotebook,
+  updateClips,
   updateNotebook,
   updateSection,
 } from '../shared/db';
@@ -16,9 +18,12 @@ import { applyPlan, canUndoOrganise, forgetUndo, moveClip, nudgeClip, nudgeSecti
 import { notebookToFlashcards, notebookToMarkdown } from '../shared/exports';
 import { buildPdf, prepareSave, safeFileName, saveFile, saveWithAttachments } from '../shared/save';
 import { getAiSettings, onAiSettingsChanged } from '../shared/settings';
-import { TEMPLATES, type Clip, type Request, type Response, type Section, type Source, type TemplateId } from '../shared/types';
+import { dueReviewCards, rateReviewCard, type ReviewRating } from '../shared/review';
+import { TAGS, TEMPLATES, type Clip, type Request, type Response, type Section, type Source, type TemplateId } from '../shared/types';
 import { ClipCard, type DragApi } from './ClipCard';
+import { Rendered } from './Rendered';
 import { useData } from './useData';
+import { useSearch } from './useSearch';
 
 type Status = { kind: 'idle' } | { kind: 'busy'; text: string } | { kind: 'done'; text: string } | { kind: 'error'; text: string };
 
@@ -81,10 +86,16 @@ function InlineTitle({ value, onSave, label, className }: { value: string; onSav
 
 export function App() {
   const data = useData();
+  const search = useSearch(data?.notebooks ?? []);
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
   const [aiReady, setAiReady] = useState(false);
   const [undoable, setUndoable] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [reviewSession, setReviewSession] = useState<Clip[] | null>(null);
+  const [reviewIndex, setReviewIndex] = useState(0);
+  const [answerShown, setAnswerShown] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
   const activeId = data?.active.id;
 
   // ---- paste from clipboard ----
@@ -95,7 +106,7 @@ export function App() {
       e.preventDefault();
       void addFromClipboard(e.clipboardData).then((res) => {
         if (res === null) setStatus({ kind: 'error', text: 'The clipboard has nothing to add.' });
-        else if (res.ok) setStatus({ kind: 'done', text: `Pasted into ${res.notebook}` });
+        else if (res.ok) setStatus({ kind: 'done', text: res.duplicate ? `This may be a duplicate. Pasted into ${res.notebook}.` : `Pasted into ${res.notebook}` });
         else setStatus({ kind: 'error', text: res.error });
       });
     };
@@ -142,17 +153,6 @@ export function App() {
     return onChanged(refreshUndo);
   }, [refreshUndo]);
 
-  // ---- search across every notebook ----
-  const [query, setQuery] = useState('');
-  const [everyClip, setEveryClip] = useState<Clip[]>([]);
-  const searching = query.trim().length > 0;
-  useEffect(() => {
-    if (!searching) return;
-    const load = (): void => void listAllClips().then(setEveryClip);
-    load();
-    return onChanged(load);
-  }, [searching]);
-
   // ---- drag and drop ----
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [hint, setHint] = useState<{ clipId: string; before: boolean } | null>(null);
@@ -187,6 +187,8 @@ export function App() {
   };
 
   if (!data) return <div className="loading">Loading…</div>;
+  const { query, setQuery, searching, everyClip, everySection, searchNotebook, setSearchNotebook, searchSection, setSearchSection,
+    searchTag, setSearchTag, searchKind, setSearchKind, searchSite, setSearchSite, sites, filterClips } = search;
   const { notebooks, active, sections, clips } = data;
   const known = new Set(sections.map((s) => s.id));
   const loose = clips.filter((c) => !c.sectionId || !known.has(c.sectionId));
@@ -264,6 +266,47 @@ export function App() {
     setStatus({ kind: 'done', text: 'New notebook created. New clips now go here.' });
   }
 
+  async function startReview(): Promise<void> {
+    const due = await dueReviewCards(active.id, clips);
+    if (!due.length) {
+      setStatus({ kind: 'done', text: 'No review cards are due. Add a question in a text clip’s note to make it a card.' });
+      return;
+    }
+    setReviewSession(due);
+    setReviewIndex(0);
+    setAnswerShown(false);
+    setStatus({ kind: 'idle' });
+  }
+
+  async function rateCurrentCard(rating: ReviewRating): Promise<void> {
+    const current = reviewSession?.[reviewIndex];
+    if (!current) return;
+    await rateReviewCard(active.id, current.id, rating);
+    if (reviewSession && reviewIndex + 1 < reviewSession.length) {
+      setReviewIndex(reviewIndex + 1);
+      setAnswerShown(false);
+    } else {
+      setReviewSession(null);
+      setStatus({ kind: 'done', text: 'Review session complete. Your next review times are saved.' });
+    }
+  }
+
+  async function bulkMove(sectionId: string | null): Promise<void> {
+    const moving = clips.filter((clip) => selectedIds.has(clip.id)).map((clip) => ({ ...clip, sectionId }));
+    const target = [...clips.filter((clip) => clip.sectionId === sectionId && !selectedIds.has(clip.id)), ...moving];
+    await putClips(target.map((clip, order) => ({ ...clip, order })));
+    setSelectedIds(new Set());
+    setStatus({ kind: 'done', text: `Moved ${moving.length} clips.` });
+  }
+
+  async function bulkDelete(): Promise<void> {
+    const count = selectedIds.size;
+    await deleteClips([...selectedIds]);
+    setSelectedIds(new Set());
+    setConfirmBulkDelete(false);
+    setStatus({ kind: 'done', text: `Deleted ${count} clips.` });
+  }
+
   async function removeNotebook(): Promise<void> {
     const next = notebooks.find((n) => n.id !== active.id);
     await forgetUndo(active.id);
@@ -299,6 +342,8 @@ export function App() {
         drag={drag}
         onNudge={(d) => void nudgeClip(clips, c.id, d)}
         onMoveToSection={(sectionId) => void moveClip(clips, c.id, sectionId, null)}
+        selected={selectedIds.has(c.id)}
+        onSelect={(checked) => setSelectedIds((current) => { const next = new Set(current); if (checked) next.add(c.id); else next.delete(c.id); return next; })}
       />
     ));
 
@@ -340,6 +385,8 @@ export function App() {
             value={active.id}
             onChange={(e) => {
               void setActiveNotebook(e.target.value);
+              setSelectedIds(new Set());
+              setReviewSession(null);
               setStatus({ kind: 'idle' });
             }}
           >
@@ -410,6 +457,9 @@ export function App() {
             <button id="export-cards" disabled={!clips.length || busy} onClick={() => void exportFlashcards()} title="A file you can import into Anki">
               Export flashcards
             </button>
+            <button id="review-cards" disabled={!clips.some((c) => c.kind === 'text' && c.comment.trim()) || busy} onClick={() => void startReview()} title="Review text clips that have your own question in the note field">
+              Review cards
+            </button>
             <button onClick={() => void chrome.runtime.openOptionsPage()}>Settings</button>
             <button onClick={() => void chrome.tabs.create({ url: chrome.runtime.getURL(`export.html?notebook=${active.id}`) })}>Preview notes</button>
             {confirmDelete ? (
@@ -430,6 +480,39 @@ export function App() {
         <div className="search-row">
           <input id="search" type="search" placeholder="Search all notebooks" aria-label="Search all notebooks" value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
+        <div className="search-filters" aria-label="Search filters">
+          <select aria-label="Filter by notebook" value={searchNotebook} onChange={(e) => setSearchNotebook(e.target.value)}>
+            <option value="all">All notebooks</option>
+            {notebooks.map((notebook) => <option key={notebook.id} value={notebook.id}>{notebook.title}</option>)}
+          </select>
+          <select aria-label="Filter by section" value={searchSection} onChange={(e) => setSearchSection(e.target.value)}>
+            <option value="all">All sections</option>
+            {everySection.map((section) => <option key={section.id} value={section.id}>{notebooks.find((n) => n.id === section.notebookId)?.title ?? 'Notebook'} · {section.title}</option>)}
+          </select>
+          <select aria-label="Filter by label" value={searchTag} onChange={(e) => setSearchTag(e.target.value)}>
+            <option value="all">All labels</option>
+            {TAGS.filter((tag) => tag.id !== 'none').map((tag) => <option key={tag.id} value={tag.id}>{tag.label}</option>)}
+          </select>
+          <select aria-label="Filter by clip type" value={searchKind} onChange={(e) => setSearchKind(e.target.value)}>
+            <option value="all">All clip types</option><option value="text">Text</option><option value="image">Pictures</option>
+          </select>
+          <select aria-label="Filter by source site" value={searchSite} onChange={(e) => setSearchSite(e.target.value)}>
+            <option value="all">All sites</option>
+            {sites.map((site) => <option key={site} value={site}>{site}</option>)}
+          </select>
+        </div>
+        {selectedIds.size > 0 && !searching && <div className="bulk-toolbar">
+          <span>{selectedIds.size} selected</span>
+          <select aria-label="Move selected clips" defaultValue="" onChange={(e) => { if (e.target.value) void bulkMove(e.target.value === '__none__' ? null : e.target.value); e.currentTarget.value = ''; }}>
+            <option value="">Move to…</option><option value="__none__">Not in a section</option>
+            {sections.map((section) => <option key={section.id} value={section.id}>{section.title}</option>)}
+          </select>
+          <select aria-label="Label selected clips" defaultValue="" onChange={(e) => { if (e.target.value) void updateClips([...selectedIds], { tag: e.target.value as Clip['tag'] }).then(() => setStatus({ kind: 'done', text: 'Labels updated.' })); e.currentTarget.value = ''; }}>
+            <option value="">Set label…</option>{TAGS.map((tag) => <option key={tag.id} value={tag.id}>{tag.label}</option>)}
+          </select>
+          {confirmBulkDelete ? <><button className="danger-solid" onClick={() => void bulkDelete()}>Confirm delete {selectedIds.size}</button><button onClick={() => setConfirmBulkDelete(false)}>Cancel</button></> : <button className="ghost danger" onClick={() => setConfirmBulkDelete(true)}>Delete selected</button>}
+          <button onClick={() => { setSelectedIds(new Set()); setConfirmBulkDelete(false); }}>Clear</button>
+        </div>}
         {pdfTab && (
           <div className="banner" id="pdf-banner">
             <span>This tab is a PDF. Open it in the ClipNotes viewer to capture text with page numbers and snip diagrams.</span>
@@ -445,14 +528,26 @@ export function App() {
         )}
       </header>
 
-      {searching ? (
+      {reviewSession ? (
+        <main className="review-board" aria-live="polite">
+          <div className="review-heading"><span>Review · {reviewIndex + 1} of {reviewSession.length}</span><button onClick={() => setReviewSession(null)}>Exit review</button></div>
+          <article className="review-card">
+            <h2>Question</h2>
+            <p className="review-question">{reviewSession[reviewIndex]?.comment}</p>
+            {answerShown ? <div className="review-answer"><h2>Answer</h2><Rendered markdown={reviewSession[reviewIndex]?.markdown ?? ''} /></div> : <button className="primary" id="show-answer" onClick={() => setAnswerShown(true)}>Show answer</button>}
+          </article>
+          {answerShown && <div className="review-ratings" aria-label="Rate recall">
+            <button id="rate-again" onClick={() => void rateCurrentCard('again')}>Again · 10 min</button>
+            <button id="rate-hard" onClick={() => void rateCurrentCard('hard')}>Hard · 1+ day</button>
+            <button className="primary" id="rate-good" onClick={() => void rateCurrentCard('good')}>Good</button>
+            <button id="rate-easy" onClick={() => void rateCurrentCard('easy')}>Easy · 4+ days</button>
+          </div>}
+        </main>
+      ) : searching ? (
         <main className="board" id="search-results">
           {(() => {
-            const needle = query.trim().toLowerCase();
             const names = new Map(notebooks.map((n) => [n.id, n.title]));
-            const hits = everyClip
-              .filter((c) => names.has(c.notebookId) && `${c.markdown}\n${c.comment}\n${c.source.title}`.toLowerCase().includes(needle))
-              .sort((a, b) => b.createdAt - a.createdAt);
+            const hits = filterClips(query).sort((a, b) => b.createdAt - a.createdAt);
             return (
               <>
                 <p className="results-note">

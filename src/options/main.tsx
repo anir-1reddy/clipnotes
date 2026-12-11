@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { getExistingMode, getSaveFolder, setExistingMode, setSaveFolder, type ExistingMode } from '../shared/save';
 import { DEFAULT_MODEL, getAiSettings, setAiSettings, type AiSettings } from '../shared/settings';
+import { createBackup, restoreBackup } from '../shared/backup';
 
 function FolderCard() {
   const [folder, setFolder] = useState<string | null>(null);
@@ -103,6 +104,7 @@ function AiCard() {
         When you press that button, the text of the clips in the open notebook, your notes on them and their source titles are sent to Anthropic’s API and
         billed to your key. Pictures are not sent. The key is stored only in this browser profile.
       </p>
+      <p className="muted">If you export flashcards with AI questions enabled, text clips without your own note are also sent to Anthropic to draft questions.</p>
       <label htmlFor="api-key">Claude API key</label>
       <input
         id="api-key"
@@ -144,10 +146,71 @@ function AiCard() {
   );
 }
 
+function BackupCard() {
+  const [status, setStatus] = useState('');
+  const [error, setError] = useState('');
+  const [usage, setUsage] = useState<string | null>(null);
+
+  useEffect(() => {
+    void navigator.storage?.estimate().then(({ usage: used, quota }) => {
+      if (used === undefined) return;
+      const mib = (n: number): string => `${(n / (1024 * 1024)).toFixed(1)} MB`;
+      setUsage(quota ? `${mib(used)} used of about ${mib(quota)}` : `${mib(used)} used`);
+    }).catch(() => undefined);
+  }, []);
+
+  async function download(): Promise<void> {
+    setError('');
+    setStatus('Creating backup…');
+    try {
+      const blob = await createBackup();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `ClipNotes-backup-${new Date().toISOString().slice(0, 10)}.zip`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      setStatus('Backup downloaded. Keep it somewhere safe.');
+    } catch (err) {
+      setStatus('');
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  async function restore(file?: File): Promise<void> {
+    if (!file) return;
+    setError('');
+    setStatus('Checking backup…');
+    try {
+      const count = await restoreBackup(file);
+      setStatus(`Restored ${count} ${count === 1 ? 'notebook' : 'notebooks'}. Existing notes were kept.`);
+    } catch (err) {
+      setStatus('');
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  return (
+    <section className="card">
+      <h2>Backup and restore</h2>
+      <p className="muted">A backup includes notebooks, sections, clips, notes, labels, sources and stored pictures. Restoring adds copies and keeps your current notes. API keys and save-folder permissions are not included.</p>
+      {usage && <p className="muted" id="storage-usage">Browser storage: {usage}</p>}
+      <div className="row">
+        <button className="primary" id="download-backup" onClick={() => void download()}>Download backup</button>
+        <label className="file-button" htmlFor="restore-backup">Restore backup…</label>
+        <input id="restore-backup" type="file" accept=".zip,application/zip" onChange={(e) => { void restore(e.target.files?.[0]); e.currentTarget.value = ''; }} />
+      </div>
+      {status && <p className="saved" role="status">{status}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
+    </section>
+  );
+}
+
 function App() {
   return (
     <main>
       <h1>ClipNotes settings</h1>
+      <BackupCard />
       <FolderCard />
       <AiCard />
       <section className="card">

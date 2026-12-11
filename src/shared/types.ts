@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 export type ClipTag = 'none' | 'important' | 'definition' | 'formula' | 'example' | 'question';
 
 export const TAGS: { id: ClipTag; label: string }[] = [
@@ -76,8 +78,29 @@ export type Request =
   | { type: 'active-pdf' }
   | { type: 'open-viewer'; url?: string; tabId?: number };
 
+const sourceSchema = z.object({
+  url: z.string().max(20_000),
+  title: z.string().max(2_000),
+  site: z.string().max(500).optional(),
+  page: z.number().int().positive().optional(),
+}).strict();
+const pdfUrlSchema = z.string().url().max(20_000).refine((value) => ['http:', 'https:', 'file:'].includes(new URL(value).protocol));
+
+/** Runtime validation for messages arriving from content scripts and extension pages. */
+export const RequestSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('add-text'), markdown: z.string().min(1).max(10_000_000), source: sourceSchema }).strict(),
+  z.object({ type: z.literal('add-image-url'), srcUrl: z.string().url().max(20_000), alt: z.string().max(2_000).optional(), source: sourceSchema }).strict(),
+  z.object({ type: z.literal('add-image-data'), dataUrl: z.string().max(36_000_000).regex(/^data:image\//), alt: z.string().max(2_000).optional(), source: sourceSchema }).strict(),
+  z.object({ type: z.literal('snip'), rect: z.object({ x: z.number().finite(), y: z.number().finite(), width: z.number().positive(), height: z.number().positive() }).strict(), viewportWidth: z.number().positive(), source: sourceSchema }).strict(),
+  z.object({ type: z.literal('snip-active-tab') }).strict(),
+  z.object({ type: z.literal('export-pdf'), notebookId: z.string().uuid() }).strict(),
+  z.object({ type: z.literal('export-ready'), job: z.string().uuid() }).strict(),
+  z.object({ type: z.literal('active-pdf') }).strict(),
+  z.object({ type: z.literal('open-viewer'), url: pdfUrlSchema.optional(), tabId: z.number().int().nonnegative().optional() }).strict(),
+]);
+
 export type Response =
-  | { ok: true; notebook?: string; key?: string; clipId?: string; pdfUrl?: string; tabId?: number }
+  | { ok: true; notebook?: string; key?: string; clipId?: string; pdfUrl?: string; tabId?: number; duplicate?: boolean }
   | { ok: false; error: string };
 
 /** Messages sent from the background worker to a content script. */
@@ -86,3 +109,4 @@ export type ContentCommand =
   | { type: 'capture-answer' }
   | { type: 'start-snip' }
   | { type: 'toast'; text: string };
+

@@ -24,6 +24,8 @@ interface Props {
   /** Shown in search results, where clips from several notebooks are mixed. */
   notebookName?: string;
   onOpenNotebook?: () => void;
+  selected?: boolean;
+  onSelect?: (selected: boolean) => void;
 }
 
 function CommentBox({ clip }: { clip: Clip }) {
@@ -50,7 +52,7 @@ function CommentBox({ clip }: { clip: Clip }) {
   );
 }
 
-export function ClipCard({ clip, sections, isFirst, isLast, drag, onNudge, onMoveToSection, notebookName, onOpenNotebook }: Props) {
+export function ClipCard({ clip, sections, isFirst, isLast, drag, onNudge, onMoveToSection, notebookName, onOpenNotebook, selected, onSelect }: Props) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(clip.markdown);
   const cardRef = useRef<HTMLLIElement>(null);
@@ -81,6 +83,7 @@ export function ClipCard({ clip, sections, isFirst, isLast, drag, onNudge, onMov
       }}
     >
       <div className="clip-top">
+        {onSelect && <input className="clip-select" type="checkbox" aria-label="Select clip" checked={!!selected} onChange={(e) => onSelect(e.target.checked)} />}
         {!searchResult && (
           <span
             className="grip"
